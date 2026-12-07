@@ -48,8 +48,9 @@ images or volumes were deleted. The disk is still 90% full.
 
 ## Next
 
-1. Redeploy v1.1.19 (release conductor).
-2. Remove old logs for more room (needs the owner's approval).
-3. Follow-up: add log rotation and prune old images during the sidecar deploy.
+v1.1.19 was redeployed by the release conductor (run 47773396410, 07:43 UTC).
+
+1. Remove old logs for more room (needs the owner's approval).
+2. Follow-up: add log rotation and prune old images during the sidecar deploy.
 
 Keep the `ghcr.io/mamanambiya/...` images: they may not exist in any registry.
