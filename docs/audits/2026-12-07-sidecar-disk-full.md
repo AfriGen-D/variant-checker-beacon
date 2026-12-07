@@ -34,13 +34,22 @@ All seven running containers were unhealthy or still starting. The sidecar API
 
 ## Not established
 
-- When the disk filled. SUSPECTED around 3 December, the last write to the MongoDB log.
-- Whether the containers recover on their own once space is freed.
+- Which writer filled the disk.
+
+## Update 07:35 to 07:38 UTC
+
+VERIFIED: `beacon-dev-mongodb` exited on 3 December 15:28 with `no space left on
+device`, so the disk was full by then. The public Beacon Network returned 500 on
+`/api/health`.
+
+Pruning the Docker build cache freed 1.9G; the Beacon Network answered 200 with no
+restart. Starting `beacon-dev-mongodb` brought the sidecar API back (200). No logs,
+images or volumes were deleted. The disk is still 90% full.
 
 ## Next
 
-1. Free space (deletes logs on the host, so it needs the owner's approval).
-2. Re-check health, then redeploy v1.1.19.
+1. Redeploy v1.1.19 (release conductor).
+2. Remove old logs for more room (needs the owner's approval).
 3. Follow-up: add log rotation and prune old images during the sidecar deploy.
 
 Keep the `ghcr.io/mamanambiya/...` images: they may not exist in any registry.
