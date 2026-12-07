@@ -1,5 +1,7 @@
 # v1.1.19 deploy stopped at the sidecar: disk full
 
+<!-- markdownlint-disable MD013 -- table rows and image lines run long -->
+
 Status: OPEN. Measured against `71e1331` (tag v1.1.19) on 2026-12-07.
 
 ## Timeline (UTC)
