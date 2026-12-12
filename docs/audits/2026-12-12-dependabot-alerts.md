@@ -1,5 +1,7 @@
 # Dependabot alerts on main, triaged
 
+<!-- markdownlint-disable MD013 -- table rows and prose run long -->
+
 Status: OPEN. Read 2026-12-12 10:20 SAST from the GitHub API (`dependabot/alerts?state=open`) against `0ad0ed3`.
 Counts are alerts, not packages (one package can carry several).
 
