@@ -76,4 +76,6 @@ Follow-ups that are not in a PR yet. Source for the first block: `docs/audits/20
 - [ ] **DEPENDENCY ALERTS, OPEN (read from the push output 2026-11-30, alerts not opened).** GitHub reports 31 on `main`
   (14 high, 15 moderate, 2 low), after #156. Next: read
   `https://github.com/AfriGen-D/variant-checker-beacon/security/dependabot` and split runtime from dev-only.
+  Split read 2026-12-12 in `docs/audits/2026-12-12-dependabot-alerts.md`: 18 API pip, 15 data-tools pip, 4 frontend. API pip bumps wait on the
+  Django/django-mongoengine pin decision; frontend and data-tools bumps are actionable next.
 - [x] **GTM tag GTM-NZ5LBJLV: DONE, LIVE ON PROD v1.1.14 (2026-11-16 20:15 SAST).** `/api/health` reports release v1.1.14; beacon-frontend runs image v1.1.14; the home page references `gtm.js?id=GTM-NZ5LBJLV`. Still open: confirm hits in GA Realtime (needs a GA login); strip the variant query string from `page_location` in GTM/GA4; consent banner decision (POPIA/GDPR). `nginx-docker.conf` is untracked and public responses carry no CSP (docs in #143).
