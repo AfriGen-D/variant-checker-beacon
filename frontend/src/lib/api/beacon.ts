@@ -140,11 +140,8 @@ export const beaconApi = {
       response: {
         exists,
         numTotalResults: exists ? 1 : 0,
-        datasetAlleleResponses: raw.datasetAlleleResponses ?? (exists ? [
-          { datasetId: 'H3A_V6_AFRICAN', datasetName: 'H3A V6 African Reference Panel', exists: true },
-        ] : [
-          { datasetId: 'H3A_V6_AFRICAN', datasetName: 'H3A V6 African Reference Panel', exists: false },
-        ]),
+        // No per-dataset rows unless the server sent them: naming a dataset here would be a guess.
+        datasetAlleleResponses: raw.datasetAlleleResponses,
         beaconHandovers: raw.beaconHandovers,
       },
     };
