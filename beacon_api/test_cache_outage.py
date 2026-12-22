@@ -33,15 +33,18 @@ from rest_framework.decorators import (  # noqa: E402
 )
 from rest_framework.permissions import AllowAny  # noqa: E402
 from rest_framework.response import Response  # noqa: E402
-from rest_framework.throttling import AnonRateThrottle  # noqa: E402
 
 from beacon_api.cache_config import redis_cache_settings  # noqa: E402
+from beacon_api.middleware import RateLimitMiddleware  # noqa: E402
+from beacon_api.throttling import (  # noqa: E402
+    BeaconAnonRateThrottle, QueryRateThrottle, throttle_cache,
+)
 
 # Port 1 on loopback: nothing listens there, so every connect is refused at once.
 UNREACHABLE = redis_cache_settings('127.0.0.1', 1, 300, 'beacon_boolean:test')
 
 
-class Hourly(AnonRateThrottle):
+class Hourly(BeaconAnonRateThrottle):
     rate = '100/hour'
 
 
@@ -54,6 +57,14 @@ def answering_view(request):
     return Response({'exists': True})
 
 
+@api_view(['GET'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([QueryRateThrottle])
+def query_view(request):
+    return Response({'exists': True})
+
+
 class RedisOutageTests(unittest.TestCase):
     def setUp(self):
         overrides = override_settings(
@@ -62,9 +73,12 @@ class RedisOutageTests(unittest.TestCase):
             # No auth apps in this minimal settings module; boolean mode is
             # anonymous anyway.
             REST_FRAMEWORK={'UNAUTHENTICATED_USER': None},
+            BEACON_RATE_LIMITS={'query': '3/hour', 'variants': '3/hour'},
+            BEACON_API_ID='org.test.beacon',
         )
         overrides.enable()
         self.addCleanup(overrides.disable)
+        throttle_cache.clear_fallback()
 
     def test_cache_reads_and_writes_do_not_raise(self):
         cache.set('k', 'v', 10)
@@ -79,6 +93,38 @@ class RedisOutageTests(unittest.TestCase):
         # returns None, so it still reports 'degraded' rather than 'healthy'.
         cache.set('health_check', 'test', 10)
         self.assertNotEqual(cache.get('health_check'), 'test')
+
+
+    def test_the_query_throttle_still_holds(self):
+        # Rate limits are a disclosure control: a Redis outage must not lift
+        # them. Their state falls back to a per-process store instead.
+        codes = [
+            query_view(RequestFactory().get('/api/g_variants', REMOTE_ADDR='196.24.1.7')).status_code
+            for _ in range(4)
+        ]
+        self.assertEqual(codes, [200, 200, 200, 429])
+
+    def test_the_rate_limit_middleware_still_holds(self):
+        mw = RateLimitMiddleware(lambda request: 'served')
+        answers = [
+            mw(RequestFactory().get('/api/g_variants', REMOTE_ADDR='196.24.1.7'))
+            for _ in range(4)
+        ]
+        self.assertEqual(answers[:3], ['served'] * 3)
+        self.assertEqual(getattr(answers[3], 'status_code', None), 429)
+
+
+class CacheSettingsShapeTests(unittest.TestCase):
+    def test_throttle_state_is_not_silently_dropped(self):
+        throttle = UNREACHABLE['throttle']['OPTIONS']
+        self.assertFalse(throttle.get('IGNORE_EXCEPTIONS', False))
+        self.assertTrue(UNREACHABLE['default']['OPTIONS']['IGNORE_EXCEPTIONS'])
+
+    def test_socket_timeouts_are_sub_second(self):
+        for alias in ('default', 'throttle'):
+            for key in ('SOCKET_CONNECT_TIMEOUT', 'SOCKET_TIMEOUT'):
+                with self.subTest(alias=alias, key=key):
+                    self.assertLess(UNREACHABLE[alias]['OPTIONS'][key], 1)
 
 
 if __name__ == '__main__':
