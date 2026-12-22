@@ -27,6 +27,7 @@ logger = logging.getLogger("beacon_api")
 
 THROTTLE_ALIAS = "throttle"
 _WARN_EVERY_SECONDS = 60
+FALLBACK_MAX_ENTRIES = 200_000
 
 
 class FallbackThrottleCache:
@@ -34,7 +35,15 @@ class FallbackThrottleCache:
 
     def __init__(self, alias=THROTTLE_ALIAS):
         self.alias = alias
-        self._local = LocMemCache("beacon-throttle-fallback", {})
+        # Room for one counter per client and endpoint across a busy hour;
+        # LocMemCache's default of 300 would let clients evict each other.
+        self._local = LocMemCache(
+            "beacon-throttle-fallback",
+            {
+                "max_entries": FALLBACK_MAX_ENTRIES,
+                "OPTIONS": {"MAX_ENTRIES": FALLBACK_MAX_ENTRIES},
+            },
+        )
         self._last_warning = None
 
     def _primary(self):
@@ -59,11 +68,17 @@ class FallbackThrottleCache:
             )
 
     def get(self, key, default=None):
+        # Always consult the local store too: when Redis reads work but writes
+        # fail (read-only replica, out of memory) the counts live only here,
+        # and reading Redis alone would never see them.
+        local = self._local.get(key, None)
         try:
-            return self._primary().get(key, default)
+            remote = self._primary().get(key, None)
         except Exception as exc:
             self._fell_back(exc)
-            return self._local.get(key, default)
+            remote = None
+        value = _stricter(remote, local)
+        return default if value is None else value
 
     def set(self, key, value, timeout=None):
         try:
@@ -76,6 +91,23 @@ class FallbackThrottleCache:
     def clear_fallback(self):
         """Empty the per-process store (tests)."""
         self._local.clear()
+
+
+def _stricter(a, b):
+    """Of two stored counters, the one that has spent more of the budget.
+
+    Middleware counters are ints; DRF throttle histories are lists of
+    timestamps. Anything else: prefer the remote value.
+    """
+    if a is None:
+        return b
+    if b is None:
+        return a
+    if isinstance(a, int) and isinstance(b, int):
+        return max(a, b)
+    if isinstance(a, list) and isinstance(b, list):
+        return a if len(a) >= len(b) else b
+    return a
 
 
 throttle_cache = FallbackThrottleCache()
