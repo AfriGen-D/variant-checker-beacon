@@ -397,7 +397,8 @@ appended to `X-Forwarded-For`, which the caller cannot set. The same value is
 given to DRF's throttle (`NUM_PROXIES`) and to the query log.
 
 - unset: the first `X-Forwarded-For` entry (the old behaviour). A caller can
-  write that entry, so the budget is not enforced per client.
+  write that entry, so the budget is not enforced per client; each worker logs
+  a warning at startup.
 - `0`: no proxy; the peer address is used and the header is ignored.
 - `N`: the N-th entry from the right. Example: client, front nginx, VM nginx,
   API is `2`; a Cloudflare tunnel straight to the API is `1`.

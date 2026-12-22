@@ -31,6 +31,16 @@ class RateLimitMiddleware:
         self.get_response = get_response
         self.rate_limits = getattr(settings, 'BEACON_RATE_LIMITS', {})
         self.default_limit = '100/hour'
+        if getattr(settings, 'BEACON_NUM_PROXIES', None) is None:
+            # Logged once per worker at startup, when Django builds the
+            # middleware chain. Not an exception: refusing to start would take
+            # down a deployment whose env predates the setting.
+            logger.warning(
+                'BEACON_NUM_PROXIES is not set: rate limits key on the first '
+                'X-Forwarded-For entry, which a caller can write, so they are '
+                'not enforced per client. Set it to the number of reverse '
+                'proxies in front of the API (docs/BOOLEAN_MODE.md).'
+            )
         
     def __call__(self, request):
         # Only rate limit API endpoints (skip health check)

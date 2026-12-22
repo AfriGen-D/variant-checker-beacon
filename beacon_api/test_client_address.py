@@ -117,5 +117,28 @@ class SpoofedHeaderDoesNotBuyBudgetTests(unittest.TestCase):
         )
 
 
+
+class UnsetProxyCountIsLoudTests(unittest.TestCase):
+    """Unset keeps the old reading, so the process must say so at startup."""
+
+    def _start(self, **overrides):
+        with override_settings(**overrides):
+            with self.assertLogs("beacon_api", level="WARNING") as logs:
+                RateLimitMiddleware(lambda request: None)
+                # assertLogs needs at least one record; this one is harmless.
+                import logging
+
+                logging.getLogger("beacon_api").warning("probe")
+        return [r for r in logs.output if "probe" not in r]
+
+    def test_unset_warns_once_at_startup(self):
+        lines = self._start(BEACON_NUM_PROXIES=None)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("BEACON_NUM_PROXIES", lines[0])
+
+    def test_set_is_quiet(self):
+        self.assertEqual(self._start(BEACON_NUM_PROXIES=1), [])
+
+
 if __name__ == "__main__":
     unittest.main()
