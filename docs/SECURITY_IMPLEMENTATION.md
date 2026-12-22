@@ -616,6 +616,27 @@ REST_FRAMEWORK = {
 }
 ```
 
+### What secure mode enforces today
+
+The role table below is the design. The code (`settings_secure.py` with
+`FEATURE_AUTHENTICATION_ENABLED=True`) enforces one access level:
+
+- Every API view defaults to `beacon_api.permissions.HasBeaconDataAccess`
+  (deny by default). Anonymous callers get no records, by GET or POST.
+- A signed-in account reads records only if it is active and is a superuser
+  or a member of the Django group named by `BEACON_DATA_ACCESS_GROUP`
+  (default `beacon-data-access`). An administrator grants access by adding
+  the account to that group.
+- Public without sign-in: `/api/`, `/api/info`, `/api/service-info`,
+  `/api/configuration`, `/api/entry_types`, `/api/map`.
+- `POST /api/auth/register/` is closed unless
+  `BEACON_SELF_REGISTRATION_ENABLED=True`; an account it creates holds no
+  data access.
+- `/api/query` answers are cached per caller: the cache key includes the
+  account, so one caller's answer is never served to another.
+
+Boolean mode (`settings_boolean.py`, what production runs) is unaffected.
+
 ### Role-Based Access Control (RBAC)
 
 **Roles**:

@@ -1,4 +1,5 @@
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from datetime import datetime
@@ -7,6 +8,7 @@ from .models import Variant, Dataset, Individual, Biosample, Analysis, Cohort, F
 # MongoEngine hands a dict straight through to PyMongo as an operator document
 # ({"sex": {"$ne": null}}). These guards prove each value is a single scalar
 # before it reaches a filter. See beacon_api/query_sanitizers.py.
+from .query_cache import cache_beacon_query, query_cache_key  # noqa: F401
 from .query_sanitizers import (
     UnsafeQueryValue, safe_regex_term, scalar_query_mapping, scalar_query_value,
 )
@@ -24,55 +26,6 @@ from drf_spectacular.types import OpenApiTypes
 
 # Configure logger
 logger = logging.getLogger('beacon_api')
-
-def query_cache_key(request):
-    """Generate a cache key based on the query parameters or request body."""
-    if request.method == 'GET':
-        params = request.GET
-    else:  # POST method
-        params = request.data
-    
-    # Generate a hash of the parameters
-    param_str = json.dumps(dict(params), sort_keys=True)
-    key = hashlib.md5(param_str.encode()).hexdigest()
-    return f"beacon_query_{key}"
-
-def cache_beacon_query(timeout=None):
-    """Custom cache decorator for beacon queries."""
-    timeout = timeout or getattr(settings, 'CACHE_TIMEOUT', 300)
-    
-    def decorator(view_func):
-        @wraps(view_func)
-        def _wrapped_view(request, *args, **kwargs):
-            # Skip cache in test environment or debug mode if requested
-            if getattr(settings, 'TESTING', False) or (settings.DEBUG and request.GET.get('nocache') == 'true'):
-                return view_func(request, *args, **kwargs)
-                
-            # Generate key
-            cache_key = query_cache_key(request)
-            
-            # Try to get from cache
-            from django.core.cache import cache
-            cached_response = cache.get(cache_key)
-            
-            if cached_response is not None:
-                logger.debug(f"Cache hit for key: {cache_key}")
-                return cached_response
-            
-            # Generate response if not cached
-            logger.debug(f"Cache miss for key: {cache_key}")
-            response = view_func(request, *args, **kwargs)
-            
-            # Ensure response is rendered before caching
-            if hasattr(response, 'render'):
-                response.render()
-            
-            # Cache response
-            cache.set(cache_key, response, timeout)
-            
-            return response
-        return _wrapped_view
-    return decorator
 
 class BeaconResponse:
     """Standard response formatter for Beacon v2 API."""
@@ -133,6 +86,7 @@ class MongoSerializer:
         return [MongoSerializer.serialize(doc) for doc in documents]
 
 @api_view(['GET'])
+@permission_classes([AllowAny])  # public Beacon metadata, also in secure mode
 def beacon_info(request):
     """
     Beacon info endpoint, returns metadata about the beacon.
@@ -977,6 +931,7 @@ def health_check(request):
     return Response(health_status, status=status_code) 
 
 @api_view(['GET'])
+@permission_classes([AllowAny])  # public Beacon metadata, also in secure mode
 def service_info(request):
     """
     GA4GH Service Info endpoint for Beacon v2 compliance.
@@ -1004,6 +959,7 @@ def service_info(request):
     return Response(service_info)
 
 @api_view(['GET'])
+@permission_classes([AllowAny])  # public Beacon metadata, also in secure mode
 def configuration(request):
     """
     Beacon configuration endpoint - returns configuration details.
@@ -1126,6 +1082,7 @@ def configuration(request):
     return Response(config)
 
 @api_view(['GET'])
+@permission_classes([AllowAny])  # public Beacon metadata, also in secure mode
 def entry_types(request):
     """
     Entry types endpoint - returns available entry types.
@@ -1191,6 +1148,7 @@ def entry_types(request):
     return Response(entry_types)
 
 @api_view(['GET'])
+@permission_classes([AllowAny])  # public Beacon metadata, also in secure mode
 def beacon_map(request):
     """
     Beacon map endpoint - returns sitemap of available endpoints.
