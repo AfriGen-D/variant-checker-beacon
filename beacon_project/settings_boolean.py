@@ -176,11 +176,11 @@ REDIS_HOST = config('REDIS_HOST', default='localhost')
 REDIS_PORT = config('REDIS_PORT', default=6379, cast=int)
 CACHE_TIMEOUT = config('REDIS_CACHE_TIMEOUT', default=300, cast=int)
 
-# Release-scoped key prefix so a deploy never serves the previous release's
-# cached answers (TASKS G6). Socket timeouts bound cache I/O so a hung Redis
-# cannot block workers; Redis errors are ignored (logged below) so an outage
-# degrades the beacon instead of 500-ing every query. See
-# beacon_api/cache_config.py.
+# 'default' (responses): release-scoped key prefix (TASKS G6), Redis errors
+# ignored and logged, so an outage degrades the beacon instead of 500-ing every
+# query. 'throttle' (rate-limit counters): errors not ignored; the throttles
+# fall back to a per-process store. Sub-second socket timeouts on both. See
+# beacon_api/cache_config.py and beacon_api/throttling.py.
 from beacon_api.cache_config import redis_cache_settings  # noqa: E402
 CACHES = redis_cache_settings(
     REDIS_HOST, REDIS_PORT, CACHE_TIMEOUT, cache_key_prefix('beacon_boolean'),
@@ -204,7 +204,9 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.AllowAny',  # Public access
     ],
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',
+        # State in the 'throttle' alias with a per-process fallback, so a
+        # Redis outage does not lift the limit. See beacon_api/throttling.py.
+        'beacon_api.throttling.BeaconAnonRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': config('RATELIMIT_DEFAULT', default='100/hour'),

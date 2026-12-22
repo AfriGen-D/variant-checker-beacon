@@ -4,11 +4,11 @@ Custom middleware for Beacon API
 import time
 import logging
 from datetime import datetime, timedelta
-from django.core.cache import cache
 from django.http import JsonResponse
 from django.conf import settings
 
 from .privacy import anonymize_client_ip
+from .throttling import throttle_cache
 from .utils import build_error_envelope
 
 logger = logging.getLogger('beacon_api')
@@ -106,14 +106,14 @@ class RateLimitMiddleware:
             cache_key = f'rate_limit:{ip}:{endpoint}:{window}'
 
             # Get current count
-            current = cache.get(cache_key, 0)
+            current = throttle_cache.get(cache_key, 0)
 
             if current >= count:
                 return False
 
             # Increment counter. The TTL is only a cleanup mechanism now — it
             # outlives the window so a key can never survive into the next one.
-            cache.set(cache_key, current + 1, period_seconds + 60)
+            throttle_cache.set(cache_key, current + 1, period_seconds + 60)
             return True
 
         except Exception as e:

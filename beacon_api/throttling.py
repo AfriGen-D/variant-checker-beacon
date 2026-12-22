@@ -1,29 +1,109 @@
+"""
+Rate-limit state, and the DRF throttles that use it.
+
+On a boolean beacon the per-client rate limits are a disclosure control: they
+bound how many membership questions one client can ask. So a Redis outage must
+not lift them. The response cache may ignore Redis errors (a miss costs only
+time); the rate-limit counters may not.
+
+:data:`throttle_cache` keeps counters in the ``throttle`` cache alias (errors
+not ignored, see beacon_api/cache_config.py) and, when a call to it fails,
+in a store local to this process. Both the RateLimitMiddleware and the DRF
+throttles below read and write through it, so both limits hold during an
+outage. The fallback is per process: with W workers a client can get up to W
+times its budget until Redis is back, and counts restart when it switches
+over. That is the bound; it is not zero.
+"""
+
+import logging
+import time
+
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import InvalidCacheBackendError, caches
+from django.core.cache.backends.locmem import LocMemCache
 from rest_framework.throttling import AnonRateThrottle
 
+logger = logging.getLogger("beacon_api")
 
-class _Current:
-    """Stub: what main does today (the default cache, no fallback)."""
+THROTTLE_ALIAS = "throttle"
+_WARN_EVERY_SECONDS = 60
 
-    def get(self, *a, **k):
-        return cache.get(*a, **k)
 
-    def set(self, *a, **k):
-        return cache.set(*a, **k)
+class FallbackThrottleCache:
+    """get/set on the throttle alias, or on a per-process store when it fails."""
+
+    def __init__(self, alias=THROTTLE_ALIAS):
+        self.alias = alias
+        self._local = LocMemCache("beacon-throttle-fallback", {})
+        self._last_warning = None
+
+    def _primary(self):
+        try:
+            return caches[self.alias]
+        except InvalidCacheBackendError:
+            # Settings without a dedicated alias (tests, secure mode) keep
+            # the counters where they always were.
+            return caches["default"]
+
+    def _fell_back(self, exc):
+        now = time.monotonic()
+        if (
+            self._last_warning is None
+            or now - self._last_warning >= _WARN_EVERY_SECONDS
+        ):
+            self._last_warning = now
+            logger.warning(
+                "Rate-limit store unavailable (%s); counting in this process "
+                "until it is back",
+                exc.__class__.__name__,
+            )
+
+    def get(self, key, default=None):
+        try:
+            return self._primary().get(key, default)
+        except Exception as exc:
+            self._fell_back(exc)
+            return self._local.get(key, default)
+
+    def set(self, key, value, timeout=None):
+        try:
+            self._primary().set(key, value, timeout)
+            return
+        except Exception as exc:
+            self._fell_back(exc)
+        self._local.set(key, value, timeout)
 
     def clear_fallback(self):
-        pass
+        """Empty the per-process store (tests)."""
+        self._local.clear()
 
 
-throttle_cache = _Current()
+throttle_cache = FallbackThrottleCache()
 
 
 class BeaconAnonRateThrottle(AnonRateThrottle):
-    pass
+    """DRF's anonymous throttle, with its state in :data:`throttle_cache`."""
+
+    cache = throttle_cache
 
 
-class QueryRateThrottle(AnonRateThrottle):
+class QueryRateThrottle(BeaconAnonRateThrottle):
+    """Throttle for query endpoints.
+
+    The rate comes from BEACON_RATE_LIMITS['query'] (RATELIMIT_QUERY_ENDPOINT),
+    default 50/hour. It used to be a hardcoded class attribute, so raising
+    RATELIMIT_QUERY_ENDPOINT on a loopback-only instance changed the middleware
+    limit but not this one, and the API kept answering 429.
+
+    ``scope`` is its own cache namespace. Inherited from AnonRateThrottle it was
+    ``anon``, i.e. the same ``throttle_anon_<ip>`` history as every metadata
+    view, so the Beacon Network's health polling (/info, /datasets, 24 requests
+    an hour) spent half of the 50-query budget. Health polling now counts only
+    against the default anon throttle, and queries only against this one.
+    X-Beacon-Aggregator is deliberately NOT used to exempt anyone: any caller
+    can send it.
+    """
+
     scope = "query"
 
     def get_rate(self):
