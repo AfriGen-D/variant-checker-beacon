@@ -4,7 +4,6 @@ Simplified views that return only YES/NO responses for public discovery
 """
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.exceptions import ParseError
@@ -19,6 +18,7 @@ from .unsupported_params import (
 )
 from .assembly import assembly_filter
 from .release import get_release
+from .throttling import QueryRateThrottle
 from .request_body import flatten_beacon_request
 from .capabilities import (
     describe_coverage, is_assembly_served, is_dataset_scope_supported, served_assemblies,
@@ -82,29 +82,6 @@ def _read_page_request(request):
     except InvalidPagination as e:
         return None, _error_response(status.HTTP_400_BAD_REQUEST, str(e))
     return {'skip': skip, 'limit': limit}, None
-
-
-class QueryRateThrottle(AnonRateThrottle):
-    """Throttle for query endpoints.
-
-    The rate comes from BEACON_RATE_LIMITS['query'] (RATELIMIT_QUERY_ENDPOINT),
-    default 50/hour. It used to be a hardcoded class attribute, so raising
-    RATELIMIT_QUERY_ENDPOINT on a loopback-only instance changed the middleware
-    limit but not this one, and the API kept answering 429.
-
-    ``scope`` is its own cache namespace. Inherited from AnonRateThrottle it was
-    ``anon``, i.e. the same ``throttle_anon_<ip>`` history as every metadata
-    view, so the Beacon Network's health polling (/info, /datasets, 24 requests
-    an hour) spent half of the 50-query budget. Health polling now counts only
-    against the default anon throttle, and queries only against this one.
-    X-Beacon-Aggregator is deliberately NOT used to exempt anyone: any caller
-    can send it.
-    """
-
-    scope = 'query'
-
-    def get_rate(self):
-        return getattr(settings, 'BEACON_RATE_LIMITS', {}).get('query') or '50/hour'
 
 
 @api_view(['GET', 'POST'])

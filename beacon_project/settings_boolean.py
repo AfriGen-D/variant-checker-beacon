@@ -176,23 +176,17 @@ REDIS_HOST = config('REDIS_HOST', default='localhost')
 REDIS_PORT = config('REDIS_PORT', default=6379, cast=int)
 CACHE_TIMEOUT = config('REDIS_CACHE_TIMEOUT', default=300, cast=int)
 
-CACHES = {
-    'default': {
-        'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': f'redis://{REDIS_HOST}:{REDIS_PORT}/0',
-        'OPTIONS': {
-            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
-            # Bound cache I/O so a slow/hung Redis can't block request workers
-            # indefinitely (boolean mode previously set no timeouts).
-            'SOCKET_CONNECT_TIMEOUT': 5,
-            'SOCKET_TIMEOUT': 5,
-        },
-        # Release-scoped so a deploy never serves the previous release's
-        # cached answers (TASKS G6).
-        'KEY_PREFIX': cache_key_prefix('beacon_boolean'),
-        'TIMEOUT': CACHE_TIMEOUT,
-    }
-}
+# 'default' (responses): release-scoped key prefix (TASKS G6), Redis errors
+# ignored and logged, so an outage degrades the beacon instead of 500-ing every
+# query. 'throttle' (rate-limit counters): errors not ignored; the throttles
+# fall back to a per-process store. Sub-second socket timeouts on both. See
+# beacon_api/cache_config.py and beacon_api/throttling.py.
+from beacon_api.cache_config import redis_cache_settings  # noqa: E402
+CACHES = redis_cache_settings(
+    REDIS_HOST, REDIS_PORT, CACHE_TIMEOUT, cache_key_prefix('beacon_boolean'),
+)
+DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
+DJANGO_REDIS_LOGGER = 'beacon_api'
 
 # ============================================================================
 # CORS - FULLY OPEN FOR PUBLIC API
@@ -210,7 +204,9 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.AllowAny',  # Public access
     ],
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',
+        # State in the 'throttle' alias with a per-process fallback, so a
+        # Redis outage does not lift the limit. See beacon_api/throttling.py.
+        'beacon_api.throttling.BeaconAnonRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': config('RATELIMIT_DEFAULT', default='100/hour'),
