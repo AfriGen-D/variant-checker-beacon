@@ -21,7 +21,7 @@ from .assembly import assembly_filter
 from .release import get_release
 from .request_body import flatten_beacon_request
 from .capabilities import (
-    describe_coverage, is_assembly_served, is_dataset_scope_supported, served_assemblies,
+    datasets_in_scope, describe_coverage, is_assembly_served, is_dataset_scope_supported, served_assemblies,
     unserved_assembly_message, unsupported_dataset_scope_message,
 )
 from .query_vocabulary import UnknownSex, canonical_sex, variant_type_filter
@@ -292,7 +292,8 @@ def variant_query_boolean(request):
                 # existence check, is what produced the 30.7s / HTTP 504 on an
                 # unparameterized request. A locus query bounds the candidate
                 # set to a handful of documents first, so the probes are cheap.
-                for ds in Dataset.objects.all():
+                # Only the datasets the caller named, when it named any.
+                for ds in datasets_in_scope(Dataset.objects.all(), requested_datasets):
                     # .max_time_ms() is re-applied deliberately and is NOT
                     # redundant. In mongoengine 0.27.0, max_time_ms() sets the
                     # value on the *pymongo cursor* and caches it on the
@@ -337,9 +338,10 @@ def variant_query_boolean(request):
                 # collection is a 30s scan at production volume. Absent counts
                 # fall back to the boolean-mode total below rather than
                 # reporting a confident zero for data we did not look at.
+                # Only the named datasets, when the caller named any.
                 sizes = [
                     (ds.dataset_size or {}).get('variants')
-                    for ds in Dataset.objects.all()
+                    for ds in datasets_in_scope(Dataset.objects.all(), requested_datasets)
                 ]
                 sizes = [s for s in sizes if isinstance(s, int)]
                 if sizes:
