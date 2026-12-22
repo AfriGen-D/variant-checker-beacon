@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ['latin'] });
 const GTM_ID = 'GTM-NZ5LBJLV';
 
 export const metadata: Metadata = {
-  title: 'Variant Checker — Beacon',
+  title: { default: 'Variant Checker — Beacon', template: '%s — Beacon' },
   description: 'Check any genomic variant against African reference panels, then jump to allele frequencies, annotations and clinical detail in gnomAD, Ensembl, ClinVar, dbSNP and UCSC.',
 };
 

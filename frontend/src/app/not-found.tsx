@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 
+export const metadata = { title: 'Page not found' };
+
 export default function NotFound() {
   return (
     <div className="min-h-screen flex items-center justify-center">
