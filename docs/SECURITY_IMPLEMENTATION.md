@@ -629,6 +629,8 @@ The role table below is the design. The code (`settings_secure.py` with
   the account to that group.
 - Public without sign-in: `/api/`, `/api/info`, `/api/service-info`,
   `/api/configuration`, `/api/entry_types`, `/api/map`.
+  On `/api/` and `/api/info`, a caller without data access sees only each
+  dataset's id, name, description, assembly and type.
 - `POST /api/auth/register/` is closed unless
   `BEACON_SELF_REGISTRATION_ENABLED=True`; an account it creates holds no
   data access.

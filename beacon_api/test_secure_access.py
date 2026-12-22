@@ -372,3 +372,62 @@ class CachedAnswerIsolationTests(SimpleTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FULL_DATASET = {
+    "_id": "ds1",
+    "name": "Dataset one",
+    "description": "About it",
+    "assembly_id": "GRCh38",
+    "dataset_type": "genomics",
+    "contact_info": {"email": "someone@example.org"},
+    "dataset_size": {"samples": 12},
+    "coverage": {"mean": 30},
+    "create_date": {"$date": 1},
+}
+
+
+class InfoDatasetDisclosureTests(unittest.TestCase):
+    """/info in secure mode shows anonymous callers public fields only."""
+
+    def _req(self, user):
+        request = factory.get("/api/info")
+        request.user = user
+        return request
+
+    @override_settings(FEATURE_AUTHENTICATION_ENABLED=True)
+    def test_anonymous_sees_only_the_public_fields(self):
+        from beacon_api.permissions import datasets_for_info
+        out = datasets_for_info(self._req(Anonymous()), [FULL_DATASET])
+        self.assertEqual(set(out[0]), {"_id", "name", "description", "assembly_id", "dataset_type"})
+
+    @override_settings(FEATURE_AUTHENTICATION_ENABLED=True,
+                       BEACON_DATA_ACCESS_GROUP="beacon-data-access")
+    def test_a_signed_in_account_without_access_sees_only_public_fields(self):
+        from beacon_api.permissions import datasets_for_info
+        out = datasets_for_info(self._req(StubUser()), [FULL_DATASET])
+        self.assertNotIn("contact_info", out[0])
+        self.assertNotIn("dataset_size", out[0])
+        self.assertNotIn("coverage", out[0])
+
+    @override_settings(FEATURE_AUTHENTICATION_ENABLED=True,
+                       BEACON_DATA_ACCESS_GROUP="beacon-data-access")
+    def test_an_account_with_data_access_sees_the_full_document(self):
+        from beacon_api.permissions import datasets_for_info
+        user = StubUser(groups=["beacon-data-access"])
+        self.assertEqual(datasets_for_info(self._req(user), [FULL_DATASET]), [FULL_DATASET])
+
+    @override_settings(FEATURE_AUTHENTICATION_ENABLED=False)
+    def test_with_authentication_off_nothing_is_filtered(self):
+        from beacon_api.permissions import datasets_for_info
+        self.assertEqual(datasets_for_info(self._req(Anonymous()), [FULL_DATASET]), [FULL_DATASET])
+
+    def test_settings_without_the_flag_are_not_filtered(self):
+        from beacon_api.permissions import datasets_for_info
+        self.assertEqual(datasets_for_info(self._req(Anonymous()), [FULL_DATASET]), [FULL_DATASET])
+
+    def test_beacon_info_passes_its_datasets_through_the_filter(self):
+        tree = ast.parse((ROOT / "beacon_api" / "views.py").read_text())
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "beacon_info")
+        calls = {getattr(c.func, "id", None) for c in ast.walk(fn) if isinstance(c, ast.Call)}
+        self.assertIn("datasets_for_info", calls)

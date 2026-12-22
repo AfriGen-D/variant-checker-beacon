@@ -43,3 +43,21 @@ class SelfRegistrationEnabled(BasePermission):
 
     def has_permission(self, request, view):
         return bool(getattr(settings, 'BEACON_SELF_REGISTRATION_ENABLED', False))
+
+
+# Dataset fields /info shows a caller without data access in secure mode.
+# Beacon /info is public discovery metadata; sizes, coverage and contacts are not.
+PUBLIC_DATASET_FIELDS = ('_id', 'id', 'name', 'description', 'assembly_id', 'dataset_type')
+
+
+def datasets_for_info(request, datasets):
+    """Serialised datasets for /info, trimmed for callers without data access.
+
+    Applies only when authentication is on (secure mode). Settings without
+    FEATURE_AUTHENTICATION_ENABLED, or with it off, return the list unchanged.
+    """
+    if not getattr(settings, 'FEATURE_AUTHENTICATION_ENABLED', False):
+        return datasets
+    if user_has_data_access(getattr(request, 'user', None)):
+        return datasets
+    return [{k: d[k] for k in PUBLIC_DATASET_FIELDS if k in d} for d in datasets]

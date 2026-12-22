@@ -9,6 +9,7 @@ from .models import Variant, Dataset, Individual, Biosample, Analysis, Cohort, F
 # ({"sex": {"$ne": null}}). These guards prove each value is a single scalar
 # before it reaches a filter. See beacon_api/query_sanitizers.py.
 from .query_cache import cache_beacon_query, query_cache_key  # noqa: F401
+from .permissions import datasets_for_info
 from .query_sanitizers import (
     UnsafeQueryValue, safe_regex_term, scalar_query_mapping, scalar_query_value,
 )
@@ -107,7 +108,7 @@ def beacon_info(request):
         'alternativeUrl': 'https://ga4gh.org/api',
         'createDateTime': datetime.now(),
         'updateDateTime': datetime.now(),
-        'datasets': MongoSerializer.serialize_many(datasets)
+        'datasets': datasets_for_info(request, MongoSerializer.serialize_many(datasets))
     }
     
     return Response(info)
