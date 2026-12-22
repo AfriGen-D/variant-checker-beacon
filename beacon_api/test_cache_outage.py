@@ -1,0 +1,85 @@
+"""
+A Redis outage degrades the beacon; it does not take every query down.
+
+/api/health already reports a cache failure as 'degraded' with HTTP 200,
+because queries resolve against MongoDB. The query views disagreed: the DRF
+throttle and cache_page both read Redis on every request, so an unreachable
+Redis turned each of them into a 500. These tests point the real boolean-mode
+cache settings at a port nothing listens on.
+
+    python -m unittest beacon_api.test_cache_outage
+"""
+import unittest
+
+from django.conf import settings
+
+if not settings.configured:
+    settings.configure(
+        DEBUG=False,
+        SECRET_KEY='test-only',
+        ALLOWED_HOSTS=['*'],
+        CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}},
+        BEACON_RATE_LIMITS={},
+    )
+    import django
+
+    django.setup()
+
+from django.core.cache import cache  # noqa: E402
+from django.test import RequestFactory, override_settings  # noqa: E402
+from django.views.decorators.cache import cache_page  # noqa: E402
+from rest_framework.decorators import (  # noqa: E402
+    api_view, authentication_classes, permission_classes, throttle_classes,
+)
+from rest_framework.permissions import AllowAny  # noqa: E402
+from rest_framework.response import Response  # noqa: E402
+from rest_framework.throttling import AnonRateThrottle  # noqa: E402
+
+from beacon_api.cache_config import redis_cache_settings  # noqa: E402
+
+# Port 1 on loopback: nothing listens there, so every connect is refused at once.
+UNREACHABLE = redis_cache_settings('127.0.0.1', 1, 300, 'beacon_boolean:test')
+
+
+class Hourly(AnonRateThrottle):
+    rate = '100/hour'
+
+
+@api_view(['GET'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([Hourly])
+@cache_page(60)
+def answering_view(request):
+    return Response({'exists': True})
+
+
+class RedisOutageTests(unittest.TestCase):
+    def setUp(self):
+        overrides = override_settings(
+            CACHES=UNREACHABLE,
+            ALLOWED_HOSTS=['*'],
+            # No auth apps in this minimal settings module; boolean mode is
+            # anonymous anyway.
+            REST_FRAMEWORK={'UNAUTHENTICATED_USER': None},
+        )
+        overrides.enable()
+        self.addCleanup(overrides.disable)
+
+    def test_cache_reads_and_writes_do_not_raise(self):
+        cache.set('k', 'v', 10)
+        self.assertIsNone(cache.get('k'))
+
+    def test_a_throttled_cached_view_still_answers(self):
+        response = answering_view(RequestFactory().get('/api/g_variants'))
+        self.assertEqual(response.status_code, 200)
+
+    def test_the_health_probe_still_sees_the_cache_as_down(self):
+        # The health view compares a read-back; with errors ignored the read
+        # returns None, so it still reports 'degraded' rather than 'healthy'.
+        cache.set('health_check', 'test', 10)
+        self.assertNotEqual(cache.get('health_check'), 'test')
+
+
+if __name__ == '__main__':
+    unittest.main()

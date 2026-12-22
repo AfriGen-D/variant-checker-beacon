@@ -73,7 +73,7 @@ jobs:
       # have blocked, the same gap #43 closed for the others.
       - name: Run Django-dependent backend tests
         run: |
-          pip install --quiet 'django==5.2.16' 'djangorestframework==3.16.1'
+          pip install --quiet 'django==5.2.16' 'djangorestframework==3.16.1' 'django-redis==5.4.0' 'redis==5.0.1'
           python -m unittest \
             beacon_api.test_sanitizer_nested \
             beacon_api.test_unsupported_params_validate \
@@ -81,6 +81,7 @@ jobs:
             beacon_api.test_query_interpretation \
             beacon_api.test_middleware \
             beacon_api.test_service_info
+            beacon_api.test_cache_outage
 
       - name: Install runtime + test dependencies
         working-directory: afrigend-beacon2-tools
