@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.conf import settings
 
+from .client_address import client_address
 from .privacy import anonymize_client_ip
 from .utils import build_error_envelope
 
@@ -54,13 +55,14 @@ class RateLimitMiddleware:
         return response
     
     def get_client_ip(self, request):
-        """Get client IP address from request"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        """The address this request's budget is counted against.
+
+        Read through BEACON_NUM_PROXIES so that the caller cannot choose it by
+        sending its own X-Forwarded-For. See beacon_api/client_address.py.
+        """
+        return client_address(
+            request.META, getattr(settings, 'BEACON_NUM_PROXIES', None)
+        )
     
     def get_endpoint_key(self, path):
         """Extract endpoint key from path"""
@@ -261,7 +263,8 @@ class QueryLogMiddleware:
 
     @staticmethod
     def _client_ip(request):
-        xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
-        if xff:
-            return xff.split(',')[0].strip()
-        return request.META.get('REMOTE_ADDR', '')
+        # Same rule as the rate limit, so a log row names the network that
+        # actually made the request. See beacon_api/client_address.py.
+        return client_address(
+            request.META, getattr(settings, 'BEACON_NUM_PROXIES', None)
+        )

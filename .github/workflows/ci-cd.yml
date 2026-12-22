@@ -81,6 +81,7 @@ jobs:
             beacon_api.test_query_interpretation \
             beacon_api.test_middleware \
             beacon_api.test_service_info
+            beacon_api.test_client_address
 
       - name: Install runtime + test dependencies
         working-directory: afrigend-beacon2-tools
