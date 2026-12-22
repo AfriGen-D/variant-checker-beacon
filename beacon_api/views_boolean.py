@@ -338,9 +338,10 @@ def variant_query_boolean(request):
                 # collection is a 30s scan at production volume. Absent counts
                 # fall back to the boolean-mode total below rather than
                 # reporting a confident zero for data we did not look at.
+                # Only the named datasets, when the caller named any.
                 sizes = [
                     (ds.dataset_size or {}).get('variants')
-                    for ds in Dataset.objects.all()
+                    for ds in datasets_in_scope(Dataset.objects.all(), requested_datasets)
                 ]
                 sizes = [s for s in sizes if isinstance(s, int)]
                 if sizes:
