@@ -17,6 +17,7 @@ over. That is the bound; it is not zero.
 
 import logging
 import time
+from collections import Counter
 
 from django.conf import settings
 from django.core.cache import InvalidCacheBackendError, caches
@@ -83,6 +84,9 @@ class FallbackThrottleCache:
     def set(self, key, value, timeout=None):
         try:
             self._primary().set(key, value, timeout)
+            # The value written already includes what the local store held
+            # (get merged both), so the local copy is now redundant.
+            self._local.delete(key)
             return
         except Exception as exc:
             self._fell_back(exc)
@@ -97,7 +101,7 @@ def _stricter(a, b):
     """Of two stored counters, the one that has spent more of the budget.
 
     Middleware counters are ints; DRF throttle histories are lists of
-    timestamps. Anything else: prefer the remote value.
+    timestamps. Anything else: prefer the remote value (``a``).
     """
     if a is None:
         return b
@@ -106,7 +110,11 @@ def _stricter(a, b):
     if isinstance(a, int) and isinstance(b, int):
         return max(a, b)
     if isinstance(a, list) and isinstance(b, list):
-        return a if len(a) >= len(b) else b
+        # DRF histories, newest first. Merge rather than pick the longer one,
+        # so a long stale list cannot hide newer hits recorded elsewhere: the
+        # union keeping each timestamp's larger multiplicity.
+        merged = Counter(a) | Counter(b)
+        return sorted(merged.elements(), reverse=True)
     return a
 
 

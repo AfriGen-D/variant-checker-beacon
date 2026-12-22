@@ -46,6 +46,7 @@ from beacon_api.middleware import RateLimitMiddleware  # noqa: E402
 from beacon_api.throttling import (  # noqa: E402
     BeaconAnonRateThrottle,
     QueryRateThrottle,
+    _stricter,
     throttle_cache,
 )
 
@@ -164,6 +165,41 @@ class WritesFailReadsWorkTests(unittest.TestCase):
 
     def test_fallback_holds_many_clients(self):
         self.assertGreaterEqual(throttle_cache._local._max_entries, 100_000)
+
+
+class MergeTests(unittest.TestCase):
+    def setUp(self):
+        throttle_cache.clear_fallback()
+
+    def test_histories_merge_newest_first(self):
+        stale_remote = [10.0, 9.0, 8.0, 7.0]
+        newer_local = [20.0, 19.0, 10.0]
+        self.assertEqual(
+            _stricter(stale_remote, newer_local),
+            [20.0, 19.0, 10.0, 9.0, 8.0, 7.0],
+        )
+
+    def test_repeated_timestamps_keep_the_larger_count(self):
+        self.assertEqual(_stricter([5.0, 5.0], [5.0]), [5.0, 5.0])
+
+    def test_counts_take_the_larger(self):
+        self.assertEqual(_stricter(2, 5), 5)
+
+    def test_a_successful_write_drops_the_local_copy(self):
+        throttle_cache._local.set("k", [1.0], 60)
+        store = {}
+
+        class _Working:
+            def get(self, key, default=None):
+                return store.get(key, default)
+
+            def set(self, key, value, timeout=None):
+                store[key] = value
+
+        with mock.patch.object(throttle_cache, "_primary", return_value=_Working()):
+            throttle_cache.set("k", [2.0, 1.0], 60)
+        self.assertIsNone(throttle_cache._local.get("k"))
+        self.assertEqual(store["k"], [2.0, 1.0])
 
 
 class CacheSettingsShapeTests(unittest.TestCase):
