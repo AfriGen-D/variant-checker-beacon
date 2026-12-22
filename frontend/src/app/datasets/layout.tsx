@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Datasets | Beacon v2',
+  title: { default: 'Datasets', template: '%s — Beacon' },
   description: 'Browse genomic datasets available for variant discovery queries.',
 };
 
