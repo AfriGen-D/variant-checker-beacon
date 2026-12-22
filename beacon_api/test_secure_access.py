@@ -184,6 +184,7 @@ VIEWS_PUBLIC_IN_SECURE_MODE = {
     "configuration",
     "entry_types",
     "beacon_map",
+    "health_check",
 }
 
 
@@ -218,6 +219,12 @@ class PublicEndpointAllowlistTests(unittest.TestCase):
     def test_metadata_endpoints_are_public(self):
         for name in VIEWS_PUBLIC_IN_SECURE_MODE - {"service_info"}:
             self.assertIn("AllowAny", self.views.get(name, set()), name)
+
+    def test_health_stays_public(self):
+        # Container healthchecks and uptime probes call /api/health without
+        # credentials (curl -f in the compose files). Under the deny default a
+        # 401 there marks the API unhealthy and a deploy rolls it back.
+        self.assertIn("AllowAny", self.views.get("health_check", set()))
 
     def test_no_record_endpoint_opts_out_of_the_default(self):
         opted_out = {name for name, perms in self.views.items() if perms}

@@ -628,7 +628,7 @@ The role table below is the design. The code (`settings_secure.py` with
   (default `beacon-data-access`). An administrator grants access by adding
   the account to that group.
 - Public without sign-in: `/api/`, `/api/info`, `/api/service-info`,
-  `/api/configuration`, `/api/entry_types`, `/api/map`.
+  `/api/configuration`, `/api/entry_types`, `/api/map`, `/api/health`.
   On `/api/` and `/api/info`, a caller without data access sees only each
   dataset's id, name, description, assembly and type.
 - `POST /api/auth/register/` is closed unless

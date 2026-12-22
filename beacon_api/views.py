@@ -865,6 +865,7 @@ def beacon_query(request):
         )
 
 @api_view(['GET'])
+@permission_classes([AllowAny])  # liveness probes call it without credentials
 def health_check(request):
     """
     Health check endpoint to verify the application is running correctly.
