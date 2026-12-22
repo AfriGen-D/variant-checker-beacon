@@ -1,4 +1,4 @@
-django==5.2.16
+django==5.2.20
 pymongo==4.6.3
 mongoengine==0.27.0
 djangorestframework==3.16.1
