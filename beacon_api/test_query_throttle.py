@@ -56,6 +56,7 @@ class QueryThrottleIsolationTests(unittest.TestCase):
 
     class _Req:
         META = {'REMOTE_ADDR': '203.0.113.9'}
+        headers = {}  # DRF 3.18 reads X-Forwarded-For from here
 
         class user:
             is_authenticated = False
