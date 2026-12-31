@@ -17,6 +17,8 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiRespon
 from drf_spectacular.types import OpenApiTypes
 import logging
 
+from .permissions import SelfRegistrationEnabled
+
 logger = logging.getLogger('beacon_api')
 
 
@@ -156,7 +158,7 @@ class BeaconTokenRefreshView(TokenRefreshView):
     }
 )
 @api_view(['POST'])
-@permission_classes([AllowAny])
+@permission_classes([SelfRegistrationEnabled])
 def register(request):
     """
     Register a new user and return JWT tokens

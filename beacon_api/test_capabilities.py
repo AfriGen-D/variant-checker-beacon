@@ -20,6 +20,7 @@ Django-free, like query_semantics / assembly / query_vocabulary.
 import unittest
 
 from beacon_api.capabilities import (
+    datasets_in_scope,
     DATASET_SCOPED_ENTRY_TYPES,
     is_assembly_served,
     is_dataset_scope_supported,
@@ -67,6 +68,39 @@ class UnsupportedMessage(unittest.TestCase):
 
     def test_it_points_the_caller_at_the_endpoint_that_works(self):
         self.assertIn('/api/g_variants', self.msg)
+
+
+
+class _Ds:
+    def __init__(self, id):
+        self.id = id
+
+
+class DatasetsInScopeTests(unittest.TestCase):
+    """A query naming datasetIds is answered for those datasets only.
+
+    The per-dataset loop in views_boolean iterated the whole catalogue, so a
+    query naming one dataset came back with a resultSet (and a count) for
+    every other dataset too.
+    """
+
+    CATALOGUE = [_Ds('H3A_V6_AFR'), _Ds('TAINE_A'), _Ds('TAINE_B')]
+
+    def ids(self, requested):
+        return [d.id for d in datasets_in_scope(self.CATALOGUE, requested)]
+
+    def test_no_selection_means_every_dataset(self):
+        self.assertEqual(self.ids(None), ['H3A_V6_AFR', 'TAINE_A', 'TAINE_B'])
+        self.assertEqual(self.ids([]), ['H3A_V6_AFR', 'TAINE_A', 'TAINE_B'])
+
+    def test_selection_keeps_only_the_named_datasets(self):
+        self.assertEqual(self.ids(['TAINE_B']), ['TAINE_B'])
+
+    def test_catalogue_order_not_request_order(self):
+        self.assertEqual(self.ids(['TAINE_B', 'H3A_V6_AFR']), ['H3A_V6_AFR', 'TAINE_B'])
+
+    def test_unknown_id_selects_nothing(self):
+        self.assertEqual(self.ids(['NOPE']), [])
 
 
 if __name__ == '__main__':

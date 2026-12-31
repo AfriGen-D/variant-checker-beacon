@@ -35,7 +35,7 @@ export function RecordHead({ matched, total, hasQuery, negative = 'incomplete' }
       <div className="flex items-start gap-3.5">
         <Badge variant="secondary" size="lg" className="font-mono tabular-nums shrink-0">—</Badge>
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold leading-tight">Not queried yet</h3>
+          <h2 className="text-lg font-semibold leading-tight">Not queried yet</h2>
           <p className="mt-1.5 max-w-prose text-sm text-muted-foreground">
             Nothing has been asked of this beacon. Deliberately distinct from a
             negative answer — no dataset has been searched.
@@ -86,7 +86,7 @@ export function RecordHead({ matched, total, hasQuery, negative = 'incomplete' }
         {matched}/{total}
       </Badge>
       <div className="min-w-0">
-        <h3 className="text-lg font-semibold leading-tight" aria-live="polite">{headline}</h3>
+        <h2 className="text-lg font-semibold leading-tight" aria-live="polite">{headline}</h2>
         <p className="mt-1.5 max-w-prose text-sm text-muted-foreground">{limit}</p>
       </div>
     </div>
