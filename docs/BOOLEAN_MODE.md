@@ -389,6 +389,24 @@ exhausting queries does not affect discovery, or vice versa.
 
 `/api/health` is never rate limited.
 
+### Which address a budget belongs to
+
+Set `BEACON_NUM_PROXIES` to the number of reverse proxies in front of the API.
+The budget is then counted against the address the outermost trusted proxy
+appended to `X-Forwarded-For`, which the caller cannot set. The same value is
+given to DRF's throttle (`NUM_PROXIES`) and to the query log.
+
+- unset: the first `X-Forwarded-For` entry (the old behaviour). A caller can
+  write that entry, so the budget is not enforced per client; each worker logs
+  a warning at startup.
+- `0`: no proxy; the peer address is used and the header is ignored.
+- `N`: the N-th entry from the right. Example: client, front nginx, VM nginx,
+  API is `2`; a Cloudflare tunnel straight to the API is `1`.
+
+Setting it too high hands the choice back to the caller; setting it too low puts
+every client behind one shared budget (a proxy's address). Check the
+`client_ip` network prefixes in `query_logs` after setting it.
+
 **Why discovery gets its own budget**: Beacon Network aggregators and GA4GH
 registries poll the metadata endpoints on a fixed cadence — the African Beacon
 Network's health cron alone spends 24 requests/hour. Sharing the general

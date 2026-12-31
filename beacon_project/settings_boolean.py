@@ -205,10 +205,21 @@ CORS_ALLOW_CREDENTIALS = False  # No authentication
 # REST FRAMEWORK - PUBLIC ACCESS WITH RATE LIMITING
 # ============================================================================
 
+# How many reverse proxies sit in front of the API. The rate limits key on the
+# client address, and on a boolean beacon they are a disclosure control, so
+# that address must be one the caller cannot write: the entry the outermost
+# trusted proxy appended to X-Forwarded-For. Unset keeps the old first-entry
+# reading, which a caller can set to anything. 0 = no proxy (use the peer
+# address). Example: client -> front nginx -> VM nginx -> API is 2.
+# See beacon_api/client_address.py. Shared with DRF's throttle below.
+from beacon_api.client_address import parse_num_proxies  # noqa: E402
+BEACON_NUM_PROXIES = parse_num_proxies(config('BEACON_NUM_PROXIES', default=''))
+
 REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',  # Public access
     ],
+    'NUM_PROXIES': BEACON_NUM_PROXIES,
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
     ],
