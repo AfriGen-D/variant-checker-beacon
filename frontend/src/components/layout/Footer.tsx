@@ -6,14 +6,14 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div>
-            <h3 className="text-sm font-semibold mb-3">GA4GH Beacon v2</h3>
+            <h2 className="text-sm font-semibold mb-3">GA4GH Beacon v2</h2>
             <p className="text-sm text-muted-foreground">
               Genomic data discovery service implementing the GA4GH Beacon v2 specification.
             </p>
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold mb-3">Links</h3>
+            <h2 className="text-sm font-semibold mb-3">Links</h2>
             <ul className="space-y-2">
               <li>
                 <Link href="/" className="text-sm text-muted-foreground hover:text-primary transition-colors">
@@ -34,7 +34,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold mb-3">Resources</h3>
+            <h2 className="text-sm font-semibold mb-3">Resources</h2>
             <ul className="space-y-2">
               <li>
                 <a
@@ -70,7 +70,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold mb-3">Legal</h3>
+            <h2 className="text-sm font-semibold mb-3">Legal</h2>
             <ul className="space-y-2">
               <li>
                 <a
