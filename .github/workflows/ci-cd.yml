@@ -80,7 +80,16 @@ jobs:
             beacon_api.test_error_envelopes \
             beacon_api.test_query_interpretation \
             beacon_api.test_middleware \
-            beacon_api.test_service_info
+            beacon_api.test_service_info \
+            beacon_api.test_client_address
+
+      # Secure-mode access rules (deny by default, gated self-registration,
+      # per-caller query cache). Imports authentication.py, so it also needs
+      # simplejwt and drf-spectacular; still no database and no Mongo.
+      - name: Run secure-mode access tests
+        run: |
+          pip install --quiet 'djangorestframework-simplejwt==5.3.1' 'drf-spectacular==0.26.5'
+          python -m unittest beacon_api.test_secure_access
 
       - name: Install runtime + test dependencies
         working-directory: afrigend-beacon2-tools
