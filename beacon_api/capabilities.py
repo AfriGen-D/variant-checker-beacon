@@ -142,3 +142,17 @@ def describe_coverage(stored):
         'chromosomes': sorted(names, key=_chromosome_order),
         'alleleFrequency': stored.get('alleleFrequency') is True,
     }
+
+
+def datasets_in_scope(datasets, requested_ids):
+    """The catalogue datasets a variant query is about, in catalogue order.
+
+    With no ``datasetIds`` every dataset is in scope. With ``datasetIds`` only
+    those are: a resultSet for a dataset the caller did not ask about answers
+    a question nobody asked, and its ``exists`` is computed under the other
+    datasets' filter, so it is not even that dataset's own answer.
+    """
+    if not requested_ids:
+        return list(datasets)
+    wanted = set(requested_ids)
+    return [ds for ds in datasets if ds.id in wanted]
