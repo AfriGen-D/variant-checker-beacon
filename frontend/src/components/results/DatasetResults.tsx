@@ -70,7 +70,7 @@ function ApiQueryBlock({ query }: { query: VariantQuery }) {
         API query
       </button>
       {open && (
-        <div id={panelId} className="mt-1.5 flex items-center gap-2 bg-muted/70 rounded-md px-3 py-2 border">
+        <div id={panelId} className="mt-1.5 flex items-center gap-2 bg-muted/50 rounded-md px-3 py-2 border">
           <code className="text-xs font-mono text-muted-foreground break-all flex-1 select-all">
             curl &quot;{url}&quot;
           </code>
