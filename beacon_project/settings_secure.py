@@ -9,6 +9,7 @@ from pathlib import Path
 import mongoengine
 from decouple import config, Csv
 import dj_database_url
+from beacon_api.access_policy import DEFAULT_DATA_ACCESS_GROUP, secure_permission_classes
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -268,13 +269,16 @@ if FEATURE_AUTHENTICATION_ENABLED:
         'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ]
-    REST_FRAMEWORK['DEFAULT_PERMISSION_CLASSES'] = [
-        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
-    ]
-else:
-    REST_FRAMEWORK['DEFAULT_PERMISSION_CLASSES'] = [
-        'rest_framework.permissions.AllowAny',
-    ]
+
+# Deny by default: with authentication on, every view needs a signed-in account
+# that holds data access (superuser, or member of BEACON_DATA_ACCESS_GROUP).
+# Signing in alone grants nothing. Public metadata views opt out explicitly.
+# See beacon_api/access_policy.py.
+REST_FRAMEWORK['DEFAULT_PERMISSION_CLASSES'] = secure_permission_classes(FEATURE_AUTHENTICATION_ENABLED)
+BEACON_DATA_ACCESS_GROUP = config('BEACON_DATA_ACCESS_GROUP', default=DEFAULT_DATA_ACCESS_GROUP)
+# Self-registration is closed unless turned on; an account it creates holds no
+# data access until an administrator adds it to BEACON_DATA_ACCESS_GROUP.
+BEACON_SELF_REGISTRATION_ENABLED = config('BEACON_SELF_REGISTRATION_ENABLED', default=False, cast=bool)
 
 # Rate limiting settings
 if FEATURE_RATE_LIMITING_ENABLED:
